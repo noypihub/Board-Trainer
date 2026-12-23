@@ -1,7 +1,7 @@
 # Board Trainer (Procedure Trainer)
 
 Study app for Bryan's Qatar Airways B1 Limited Cabin authorisation board (procedure part, 23 Dec 2026).
-Live site: https://bryanvalledor.github.io/Board-Trainer/
+Live site: https://noypihub.github.io/Board-Trainer/
 
 ## Files
 | File | What it is |
@@ -26,6 +26,10 @@ Live site: https://bryanvalledor.github.io/Board-Trainer/
 - `PASTQ`: real board questions `[group, question, model answer, where, verified 1/0]`
 - `BANK_TOPICS`: Question Bank topics `[key, name, colour]`
 - `BANKQ`: Question Bank (moved from the old Board Quiz app in v19) `[topic, question, answer, [3+ wrong answers], where, note, checked 1/0]`. `checked 0` means the reference is topic level only and shows "page not checked".
+- `SCOPE` (v23): My cabin scope, 7 parts `{k, ico, t, ref, col, hook, facts[[text, where, ok]]}`. `ok 0` shows "check in the manual".
+- `SCOPEQ` (v23): likely board questions about me `[question, model answer, where, ok]` (Say it first).
+- `SCOPEMC` (v23): scope quiz `[question, answer, [3 wrong], where]`.
+- `REQ` (v23): the 43 required items (procedure assessment list, Certifying staff - Base) `{n, t, kind, st, key, w, h, rc, cab}`. `cab` = what the item means for the cabin job.
 - `HOOKS`: memory hooks for the 6 weak topics (v20) `[key, name, colour, hook sentence, [[fact, where]]]`. Keys: `jss`, `tor`, `bdd`, `apr`, `crs`, `p66`.
 
 ## Memory features (v20)
@@ -37,8 +41,16 @@ Live site: https://bryanvalledor.github.io/Board-Trainer/
 - **Memory hooks** page with a strength bar per topic (green strong, amber shaky, grey not drilled).
 - **No "which paragraph" questions** (M.A.xxx, 145.A.xxx, CAMO.A.xxx) in drills, review, Mock Board or Question Bank quiz (`PARA_RE` in `app.js`), as Bryan asked on 15 Dec. The Key Paragraphs game is off the Home screen. References still show under each answer.
 
+## Cabin scope first (v23)
+- **Home** starts with 3 steps: 1 My cabin scope, 2 The 43 required items, 3 Fix my mistakes. Today plan starts with the scope quiz.
+- **My scope** (nav): Learn (7 parts with hook, Test me, Mark learned) and Board answers (18 model answers). Say it first and Quiz me go into Review like every other game.
+- **43 Items** (nav): list, item notes, cabin line, Test me, quiz per item, Mark learned. Same notes as the reviewer, current CAP Rev 5.2.0 wording.
+- Wording fixed to CAP Rev 5.2.0: MOCC positive confirmation and AMOS work order number (not "MEL Control Number"), BDD per CAP 1.20.1, QTR/QA/083.
+- `sw.js` now deletes only its own old `pt-` caches, so other apps on the same web address keep their offline files.
+
 ## Saved progress (localStorage key `pt1`)
 Old fields are kept as they are: `p` (stars per procedure), `xp`, `streak`, `day`, `best`, `bm` and `bs` (Question Bank missed and seen).
+v23 adds: `rq` (43 items learned) and `sl` (scope parts learned).
 v20 adds: `sr` (question id to `[box, due day, times wrong, times seen]`), `say` (true or false), `td` (today plan ticks), `mig20` (the old Question Bank Missed list was copied into Review once).
 
 ## Backup and Restore (v22)

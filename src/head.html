@@ -95,9 +95,25 @@ li.hid{background:#f1f5f9;border:2px dashed #cbd5e1!important;color:var(--mut);c
 .pchip.on[data-hide]{background:var(--navy);border-color:var(--navy)}
 .nav button{position:relative}#dueBadge{position:absolute;top:4px;left:50%;margin-left:6px;background:#dc2626;color:#fff;border-radius:10px;font-size:11px;font-weight:800;padding:1px 6px;line-height:16px}
 .games{grid-template-columns:1fr 1fr}.game{min-height:96px}
+.rrow{-webkit-appearance:none;appearance:none;white-space:normal;display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:6px 0;font:inherit;color:var(--ink);cursor:pointer}
+.rrow .rn{flex:none;width:30px;height:30px;border-radius:50%;background:var(--line);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px}
+.rrow.done .rn{background:var(--good);color:#fff}.rrow .rt{flex:1}.rrow .rt small{display:block;color:var(--mut);font-size:12px}.rrow .rk{flex:none;color:var(--good);font-weight:800}
+.cov{background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:8px 12px;margin:10px 0;font-size:14px}
+.cab{background:#fdf2f8;border:1px solid #fbcfe8;border-radius:12px;padding:10px 12px;margin:10px 0;font-size:15px}.cab b{display:block;color:#be185d;margin-bottom:2px}.cab small{color:var(--mut)}
+.notes{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px 14px 10px;margin:8px 0}
+.notes .sh{font-weight:700;color:var(--navy);margin:12px 0 4px}.notes .sh2{font-weight:800;color:var(--navy);margin:16px 0 6px;text-align:center}
+.notes ul,.notes ol{padding-left:22px;margin:4px 0 8px}.notes li{margin:4px 0}
+.notes table{border-collapse:collapse;width:100%;font-size:14px;margin:6px 0 10px;display:block;overflow-x:auto}.notes th,.notes td{border:1px solid var(--line);padding:5px 7px;text-align:left;vertical-align:top}.notes th{background:#eef2f7}
+.notes .chk{border:1px dashed #94a3b8;border-radius:10px;padding:8px 10px;margin:10px 0;font-size:14px}.notes .note{font-size:14px;color:var(--mut)}
+.notes .key{font-weight:700}.notes .ref{font-weight:700}.notes .blank{border-bottom:1px solid var(--ink)}
+.notes.tm li{color:transparent;background:#e2e8f0;border-radius:8px;cursor:pointer;user-select:none;list-style-position:inside}.notes.tm li *{color:transparent}
+.notes.tm li.rv{color:inherit;background:none}.notes.tm li.rv *{color:inherit}
+.bigstep{-webkit-appearance:none;appearance:none;white-space:normal;display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:14px;margin:10px 0;font:inherit;color:var(--ink);cursor:pointer}
+.bigstep .num{flex:none;width:44px;height:44px;border-radius:50%;background:var(--navy);color:#fff;font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.bigstep .bt{flex:1}.bigstep b{display:block;font-size:19px}.bigstep small{display:block;color:var(--mut);font-size:14px;margin-top:2px}.bigstep .go{flex:none;font-size:30px;color:var(--mut)}
 </style></head><body>
 <header><svg viewBox="0 0 64 64"><g transform="rotate(45 32 32)" fill="#fff"><path d="M32 4c2 0 3 2 3 5v16l20 12v5l-20-6v12l6 5v4l-9-3-9 3v-4l6-5V36L9 42v-5l20-12V9c0-3 1-5 3-5z"/></g></svg>
 <div><b>Procedure Trainer</b><small>B1L-Cabin · Base certifying staff</small></div></header>
 <main id="main"></main>
-<nav class="nav"><button data-go="home"><b>🏠</b>Today</button><button data-go="review"><b>🔁</b>Review<span id="dueBadge" style="display:none"></span></button><button data-go="drill"><b>🎯</b>Drill</button><button data-go="hooks"><b>🧠</b>Hooks</button><button data-go="exam"><b>🎓</b>Mock</button></nav>
+<nav class="nav"><button data-go="home"><b>🏠</b>Today</button><button data-go="scope"><b>👤</b>My scope</button><button data-go="req"><b>📋</b>43 Items</button><button data-go="review"><b>🔁</b>Review<span id="dueBadge" style="display:none"></span></button><button data-go="exam"><b>🎓</b>Mock</button></nav>
 <script>

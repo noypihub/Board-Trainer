@@ -12,15 +12,20 @@ try{const r=LS&&LS.getItem('pt1');if(r)S=Object.assign(S,JSON.parse(r))}catch(e)
 if(!S.sr||typeof S.sr!=='object')S.sr={};      // spaced review: id -> [box, due day, times wrong, times seen]
 if(typeof S.say!=='boolean')S.say=true;          // "say it first" mode
 if(!S.td||typeof S.td!=='object')S.td={};        // today's plan ticks
+// v23 fields (added, old fields untouched)
+if(!S.rq||typeof S.rq!=='object')S.rq={};        // the 43 required items marked learned: n -> 1
+if(!S.sl||typeof S.sl!=='object')S.sl={};        // My cabin scope parts marked learned: key -> 1
 const save=()=>{try{LS&&LS.setItem('pt1',JSON.stringify(S))}catch(e){}};
 const today=()=>new Date().toISOString().slice(0,10);
 const dn=()=>{const d=new Date();return Math.floor((d.getTime()-d.getTimezoneOffset()*6e4)/864e5)};
 function touchDay(){const t=today();if(S.day===t)return;const y=new Date(Date.now()-864e5).toISOString().slice(0,10);S.streak=(S.day===y)?S.streak+1:1;S.day=t;save()}
-function plan(){if(S.td.d!==dn())S.td={d:dn(),r:0,w:0,m:0};return S.td}
+function plan(){if(S.td.d!==dn())S.td={d:dn(),s:0,r:0,w:0,m:0};return S.td}
 function tick(k){plan()[k]=1;save()}
 const stars=id=>(S.p[id]&&S.p[id].stars)||0;
 const starStr=n=>'★'.repeat(n)+'☆'.repeat(3-n);
 const daysLeft=()=>Math.max(0,Math.ceil((new Date(BOARD_DATE+'T08:00:00+03:00')-new Date())/864e5));
+const reqDone=()=>REQ.filter(r=>S.rq[r.n]).length;
+const scopeDone=()=>SCOPE.filter(s=>S.sl[s.k]).length;
 const mastery=()=>Math.round(PROCS.reduce((a,p)=>a+stars(p.id),0)/(PROCS.length*3)*100);
 const level=()=>1+Math.floor(S.xp/200);
 function addXP(n){S.xp+=n;save()}
@@ -82,7 +87,9 @@ function catalog(){if(ALLQ)return ALLQ;const L=[];
  whereQs().forEach(q=>add(q,'Where to Find'));
  manQs().forEach(q=>add(q,'Manuals'));
  defQs().forEach(q=>add(q,'What is...?'));
- BANKQ.forEach((r,i)=>{const q=mk(esc(r[1]),r[2],r[3],bankWhy(r),null);q.id=BIDS[i];q.bi=i;add(q,'Question Bank')});
+ BANKQ.forEach((r,i)=>{const q=mk(esc(r[1]),r[2],r[3],bankWhy(r),null);q.id=BIDS[i];q.bi=i;if(r[0]==='cabin')q.sc=1;add(q,'Question Bank')});
+ scopeQs().forEach(q=>add(q,'My cabin scope'));
+ reqQs().forEach(q=>add(q,'43 required items'));
  ALLQ=L;return L}
 
 // ---------- memory engine: missed questions come back after 1, 2, 4, 7, 14 days
@@ -101,27 +108,79 @@ function topicStat(k){catalog();const pool=ALLQ.filter(q=>q.tags.includes(k));le
  pool.forEach(q=>{const r=S.sr[q.id];if(!r)return;if(r[0]>=3)strong++;else shaky++});return {n:pool.length,strong,shaky,fresh:pool.length-strong-shaky}}
 function statBar(st){const w=x=>Math.round(x/Math.max(1,st.n)*100);return `<div class="sbar"><i class="s1" style="width:${w(st.strong)}%"></i><i class="s2" style="width:${w(st.shaky)}%"></i></div>`}
 
+
+// ---------- v23: My cabin scope (the board is mostly about me) and the 43 required items
+document.addEventListener('click',e=>{const li=e.target.closest&&e.target.closest('.notes.tm li');if(li)li.classList.add('rv')});
+const chk=ok=>ok?'':' <span class="warn">⚠ check in the manual</span>';
+function scopeQs(){const q=[];
+ SCOPEMC.forEach(r=>{const x=mk(esc(r[0]),r[1],r[2],'📍 '+r[3],null);x.sc=1;q.push(x)});
+ SCOPEQ.forEach(r=>{const x={k:'say',q:esc(r[0]),a:r[1],why:'📍 '+r[2]+(r[3]?'':' (check in the manual)')};x.sc=1;q.push(x)});
+ const refs=[...new Set(SCOPE.flatMap(s=>s.facts.map(f=>f[1])))];
+ SCOPE.forEach(s=>{const x=mk('Where do you find: <b>'+esc(s.t)+'</b>?',s.ref,SCOPE.filter(o=>o.ref!==s.ref).map(o=>o.ref).concat(refs.filter(r=>r!==s.ref)),'📍 '+s.ref,null);x.sc=1;q.push(x)});
+ return q}
+function vScope(m){if(!G)G={mode:'learn',hid:{}};catalog();
+ const nmc=ALLQ.filter(q=>q.sc&&q.k==='mc').length,nsay=ALLQ.filter(q=>q.sc&&q.k==='say').length;
+ const tabs=`<div class="tabs"><button class="${G.mode==='learn'?'on':''}" data-sm="learn">Learn</button><button class="${G.mode==='board'?'on':''}" data-sm="board">Board answers</button></div>`;
+ const top=`<h2>👤 My cabin scope</h2><p class="hint">B1 Limited - Cabin, base certifying staff. The board starts here: who you are, your job, what you can and cannot sign, and how you sign.</p>
+ <div class="ctl"><button class="btn" data-drill="scopesay">🗣️ Say it first (${nsay})</button><button class="btn ghost" data-drill="scope">✏️ Quiz me (${nmc})</button></div>${tabs}`;
+ if(G.mode==='board'){m.innerHTML=top+`<p class="hint">Model answers for the questions the board is likely to ask you. Read one, cover it, say it out loud.</p>`+
+  SCOPEQ.map((x,k)=>`<div class="rcard" style="border-left-color:#be123c"><p><b>${k+1}. ${esc(x[0])}</b></p><p>${esc(x[1])}</p><p class="rf">📍 ${esc(x[2])}${chk(x[3])}</p></div>`).join('');return}
+ m.innerHTML=top+`<p class="hint">Read the hook out loud. Tap "Test me", say each line, then tap it to check. Mark a part learned when you can say it all.</p>`+
+ SCOPE.map(s=>{const hid=G.hid[s.k];return `<div class="hook" style="--c:${s.col}"><div class="hh"><b>${s.ico} ${esc(s.t)}</b><span>${S.sl[s.k]?'✓ learned':''}</span></div>
+ <div class="rf">📍 ${esc(s.ref)}</div><div class="hk">${esc(s.hook)}</div>
+ <ul class="hf">${s.facts.map((f,i)=>hid&&!hid[i]?`<li class="hid" data-sr="${s.k}:${i}">Line ${i+1}: say it, then tap</li>`:`<li>${esc(f[0])} <small>📍 ${esc(f[1])}</small>${chk(f[2])}</li>`).join('')}</ul>
+ <div class="ctl"><button class="btn ghost" data-st="${s.k}">${hid?'Show all':'🙈 Test me'}</button><button class="btn ${S.sl[s.k]?'':'ghost'}" data-sl="${s.k}">${S.sl[s.k]?'✓ Learned':'Mark learned'}</button></div></div>`}).join('')+
+ `<p class="hint">⚠ means your notes only have simplified wording. Read the exact words in the current TPM or CAP before the board.</p>`}
+const RBY=Object.fromEntries(REQ.map(r=>[r.n,r]));
+function reqQs(){const q=[];const allAns=REQ.flatMap(r=>r.rc.map(p=>p[1]));const refs=REQ.map(r=>r.w.length?r.w[0][1]:'').filter(Boolean);
+ REQ.forEach(r=>{r.rc.forEach(p=>{const near=r.rc.map(x=>x[1]).filter(a=>a!==p[1]);const x=mk('<span class="ctx">Item '+r.n+': '+esc(r.t)+'</span>'+esc(p[0]),p[1],near.concat(shuffle(allAns)).slice(0,12),'📍 '+(r.w.length?r.w.map(w=>w[1]).join('; '):''),null);x.rq=r.n;q.push(x)});
+  const w=r.w.find(w=>!/Not in these notes/.test(w[1]));if(w){const x=mk('<span class="ctx">Item '+r.n+'</span>Where do you find: <b>'+esc(r.t)+'</b> ('+esc(w[0])+')?',w[1],refs.filter(f=>f!==w[1]),'📍 '+w[1],null);x.rq=r.n;q.push(x)}});
+ return q}
+function reqRow(r){return `<button class="rrow ${S.rq[r.n]?'done':''}" data-item="${r.n}"><span class="rn">${r.n}</span><span class="rt">${esc(r.t)}<small>${r.cab?'👤 cabin link · ':''}${r.st==='Full'?'':r.st==='Partial'?'Partly in these notes':'Look up in the manual'}</small></span><span class="rk">${S.rq[r.n]?'✓':''}</span></button>`}
+function vReq(m){catalog();const nq=ALLQ.filter(q=>q.rq).length;
+ m.innerHTML=`<h2>📋 The 43 required items</h2><p class="hint">Procedure assessment list, Certifying staff - Base (QTR/DOC/201 Appendix V, pages 27 and 28). Open an item, read it, tap "Test me" to recall it, then quiz yourself. 👤 = what it means for your cabin job.</p>
+ <div class="hero"><div><div class="big">${reqDone()}</div><div class="sub">learned</div></div><div><div class="big">43</div><div class="sub">items</div></div><div><div class="big">${nq}</div><div class="sub">questions</div></div></div>
+ <button class="bigbtn" data-drill="req"><b>📋 Quiz the 43 items</b><span>20 questions, the ones you miss first. Missed ones come back in Review.</span></button>
+ <div class="cathead" style="--c:#0d9488">Documents (items 1 to 20)</div>${REQ.filter(r=>r.n<=20).map(reqRow).join('')}
+ <div class="cathead" style="--c:#2563eb">Procedures (items 21 to 43)</div>${REQ.filter(r=>r.n>20).map(reqRow).join('')}
+ <p class="hint">"Partly in these notes" and "Look up" items tell you what to find in the current manual.</p>`}
+function vItem(m){const r=RBY[cur]||REQ[0];if(!G)G={tm:false};catalog();tick('m');const nq=ALLQ.filter(q=>q.rq===r.n).length;
+ const cov=r.st==='Full'?'':`<div class="cov">${r.st==='Partial'?'Partly in these notes':'Not in these notes'}: see "Check in the manual" below.</div>`;
+ m.innerHTML=`<div class="phead" style="--c:${r.kind==='Document'?'#0d9488':'#2563eb'}"><div class="pcat">Item ${r.n} of 43 · ${r.kind}</div><h1>${esc(r.t)}</h1>${r.w.length?`<div class="ref">📍 Where to find: <b>${esc(r.w[0][1])}</b></div>`:''}</div>
+ ${r.cab?`<div class="cab"><b>👤 For my cabin job</b>${esc(r.cab[0])} <small>📍 ${esc(r.cab[1])}</small></div>`:''}
+ ${cov}${r.key?`<div class="trick"><b>In one line</b>${r.key}</div>`:''}
+ <div class="rowh"><h3>Notes</h3><button class="pchip ${G.tm?'on':''}" data-tm="1">${G.tm?'Show all lines':'🙈 Test me'}</button></div>
+ ${G.tm?'<p class="hint">Say each line out loud, then tap it to check.</p>':''}
+ <div class="notes ${G.tm?'tm':''}">${r.h}</div>
+ <div class="ctl">${nq?`<button class="btn" data-drill="req:${r.n}">▶ Quiz this item (${nq})</button>`:''}<button class="btn ${S.rq[r.n]?'':'ghost'}" data-lrn="${r.n}">${S.rq[r.n]?'✓ Learned':'Mark learned'}</button></div>
+ <div class="ctl"><button class="btn ghost" data-item="${r.n>1?r.n-1:43}">◀ Back</button><button class="btn ghost" data-go="req">All 43</button><button class="btn ghost" data-item="${r.n<43?r.n+1:1}">Next ▶</button></div>`}
+
 // ---------- router
 let view='home',cur=null,G=null;
 function go(v,arg){view=v;cur=arg||cur;G=null;render();window.scrollTo(0,0)}
-const NAVOF={proc:'home',mission:'home',lib:'home',sim:'home',board:'home',forms:'home',regs:'home',paras:'home',where:'home',man:'home',defs:'home',leg:'home',past:'home',bank:'home'};
+const NAVOF={item:'req',drill:'home',hooks:'home',proc:'home',mission:'home',lib:'home',sim:'home',board:'home',forms:'home',regs:'home',paras:'home',where:'home',man:'home',defs:'home',leg:'home',past:'home',bank:'home'};
 function render(){touchDay();const m=$('#main');
- ({home:vHome,proc:vProc,mission:vMission,sim:vSim,board:vBoard,forms:vForms,exam:vExam,lib:vLib,regs:vRegs,paras:vParas,where:vWhere,man:vMan,defs:vDefs,leg:vLeg,past:vPast,bank:vBank,drill:vDrill,review:vReview,run:vRun,hooks:vHooks})[view](m);
+ ({scope:vScope,req:vReq,item:vItem,home:vHome,proc:vProc,mission:vMission,sim:vSim,board:vBoard,forms:vForms,exam:vExam,lib:vLib,regs:vRegs,paras:vParas,where:vWhere,man:vMan,defs:vDefs,leg:vLeg,past:vPast,bank:vBank,drill:vDrill,review:vReview,run:vRun,hooks:vHooks})[view](m);
  const nv=view==='run'?(G&&G.kind==='rev'?'review':'drill'):(NAVOF[view]||view);
  document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===nv));
  const n=dueIds().length,bd=$('#dueBadge');if(bd){bd.textContent=n>99?'99+':n;bd.style.display=n?'':'none'}}
 
 // ---------- home
 function recommend(){return PROCS.slice().sort((a,b)=>{const sa=stars(a.id),sb=stars(b.id);if(sa!==sb)return sa-sb;const la=(S.p[a.id]||{}).last||'',lb=(S.p[b.id]||{}).last||'';return la<lb?-1:1})}
-function vHome(m){const d=daysLeft(),pl=plan(),due=dueIds().length,rp=recommend()[0],done=(pl.r?1:0)+(pl.w?1:0)+(pl.m?1:0);
+function vHome(m){const d=daysLeft(),pl=plan(),due=dueIds().length,ri=REQ.find(r=>!S.rq[r.n]),done=(pl.s?1:0)+(pl.r?1:0)+(pl.w?1:0)+(pl.m?1:0),sd=scopeDone(),rd=reqDone();
  const step=(ok,ico,title,sub,btn)=>`<div class="pstep ${ok?'done':''}"><div class="pico">${ok?'✓':ico}</div><div class="ptx"><b>${title}</b><span>${sub}</span></div>${btn}</div>`;
- m.innerHTML=`<div class="hero"><div><div class="big">${d}</div><div class="sub">days to the board</div></div>
+ m.innerHTML=`<div class="hero">${d>0?`<div><div class="big">${d}</div><div class="sub">days to the board</div></div>`:`<div><div class="big">${sd}/${SCOPE.length}</div><div class="sub">scope parts learned</div></div>`}
  <div><div class="big">${S.streak||0}🔥</div><div class="sub">day streak</div></div>
  <div><div class="big">${level()}</div><div class="sub">level · ${S.xp} XP</div></div></div>
- <div class="plan"><div class="planh"><b>Today's plan</b><span>${done} of 3 done</span></div>
+ <h2>Start here</h2><p class="hint">The board is mostly about you: your cabin duties, responsibilities and scope. Then the 43 required items.</p>
+ <button class="bigstep" data-go="scope"><span class="num">1</span><span class="bt"><b>My cabin scope</b><small>Job, scope, what I can't sign, how I sign. ${sd} of ${SCOPE.length} parts learned.</small></span><span class="go">›</span></button>
+ <button class="bigstep" data-go="req"><span class="num">2</span><span class="bt"><b>The 43 required items</b><small>${rd} of 43 learned.${ri?' Next: item '+ri.n+'. '+esc(ri.t):''}</small></span><span class="go">›</span></button>
+ <button class="bigstep" data-go="review"><span class="num">3</span><span class="bt"><b>Fix my mistakes</b><small>${due?due+' question'+(due===1?'':'s')+' to fix today':'Nothing due. Wrong answers come back here.'}</small></span><span class="go">›</span></button>
+ <div class="plan"><div class="planh"><b>Today's plan</b><span>${done} of 4 done</span></div>
+ ${step(pl.s,'👤','My cabin scope quiz','20 questions about my job, scope and signing',`<button class="sbtn" data-drill="scope">Start</button>`)}
  ${step(pl.r,'🔁','Review',due?`${due} question${due===1?'':'s'} due today`:'Nothing due. Missed questions come back here.',`<button class="sbtn" data-go="review">${due?'Start':'Open'}</button>`)}
  ${step(pl.w,'🎯','Weak-areas drill','20 questions on your 6 weak topics',`<button class="sbtn" data-drill="all">Start</button>`)}
- ${step(pl.m,'📋','Learn one procedure',esc(rp.t)+' '+starStr(stars(rp.id)),`<button class="sbtn" data-proc="${rp.id}">Open</button>`)}
+ ${step(pl.m,'📋','Learn one required item',ri?('Item '+ri.n+': '+esc(ri.t)):'All 43 learned. Pick any to revise.',`<button class="sbtn" data-item="${ri?ri.n:1}">Open</button>`)}
  </div>
  <h2>Your weak topics</h2><p class="hint">Green = strong, amber = still shaky, grey = not drilled yet. Tap one to drill it.</p>
  ${HOOKS.map(h=>{const st=topicStat(h[0]);return `<button class="wrow" data-drill="${h[0]}" style="--c:${h[2]}"><span class="wn">${esc(h[1])}</span><span class="wc">${st.strong} / ${st.n} strong</span>${statBar(st)}</button>`}).join('')}
@@ -145,7 +204,7 @@ function vHome(m){const d=daysLeft(),pl=plan(),due=dueIds().length,rp=recommend(
  <h2>Backup</h2><p class="hint">Your progress is saved in this browser only. Tap Backup to keep a copy as a file. On a new link or a new phone, tap Restore and pick that file.</p>
  <div class="ctl"><button class="btn ghost" data-bk="save">💾 Backup</button><button class="btn ghost" data-bk="load">📂 Restore</button></div>
  <input type="file" id="bkFile" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0"><p class="hint" id="bkMsg" aria-live="polite"></p>
- <p class="foot">Progress is saved on this device. v22</p>`}
+ <p class="foot">Progress is saved on this device. v23</p>`}
 function card(p){const c=CAT[p.cat];return `<button class="pcard" data-proc="${p.id}" style="--c:${c.col}"><span class="pt">${esc(p.t)}</span><span class="pr">${esc(p.ref)}</span><span class="st">${starStr(stars(p.id))}</span></button>`}
 function vLib(m){m.innerHTML=`<h2>Procedure library</h2>`+CATS.map(c=>`<div class="cathead" style="--c:${c[2]}">${c[1]}</div>`+PROCS.filter(p=>p.cat===c[0]).map(p=>card(p)).join('')).join('')}
 
@@ -176,6 +235,10 @@ function vDrill(m){
  <button class="bigbtn" data-drill="all"><b>All 6 topics, mixed</b><span>20 questions</span></button>`+
  HOOKS.map(h=>{const st=topicStat(h[0]);return `<button class="wrow" data-drill="${h[0]}" style="--c:${h[2]}"><span class="wn">${esc(h[1])}</span><span class="wc">${st.n} questions · ${st.strong} strong</span>${statBar(st)}</button>`}).join('')}
 function startDrill(t){catalog();const d=dn();
+ if(t==='scope'||t==='scopesay'||String(t).startsWith('req')){const n=String(t).split(':')[1];
+  const pool=ALLQ.filter(q=>t==='scope'?(q.sc&&q.k==='mc'):t==='scopesay'?(q.sc&&q.k==='say'):(q.rq&&(!n||q.rq===+n)));
+  const sc=q=>{const r=S.sr[q.id];if(!r)return 1;if(r[1]<=d&&r[0]<6)return 0;return 2+r[0]};const g={};shuffle(pool).forEach(q=>{const s=sc(q);(g[s]=g[s]||[]).push(q)});
+  const ids=Object.keys(g).sort((a,b)=>a-b).flatMap(k=>g[k]).slice(0,20).map(q=>q.id);view='run';G={kind:'drill',t,ids,i:0,ok:0,first:new Set(),again:new Set(),missed:[]};render();window.scrollTo(0,0);return}
  const score=q=>{const r=S.sr[q.id];if(!r)return 1;if(r[1]<=d&&r[0]<6)return 0;return 2+r[0]};
  const order=pool=>{const g={};shuffle(pool).forEach(q=>{const s=score(q);(g[s]=g[s]||[]).push(q)});return Object.keys(g).sort((a,b)=>a-b).flatMap(k=>g[k])};
  let ids;
@@ -190,10 +253,10 @@ function vReview(m){const ids=dueIds();
  view='run';G={kind:'rev',t:'',ids:ids.slice(0,20),i:0,ok:0,first:new Set(),again:new Set(),missed:[]};vRun(m)}
 
 // ---------- one runner for Review and Drill
-function vRun(m){const total=G.ids.length,title=G.kind==='rev'?'🔁 Review':'🎯 '+(G.t==='all'?'Weak-areas drill':HK[G.t].name);
- const hdr=`<div class="mhead"><button class="x" data-go="${G.kind==='rev'?'home':'drill'}">✕</button><div><b>${esc(title)}</b><div class="stg">${Math.min(G.i+1,total)} of ${total}${G.again.size?' · '+G.again.size+' to repeat':''}</div></div><div class="err">✅ ${G.ok}</div></div><div class="pbar"><i style="width:${Math.round(G.i/Math.max(1,total)*100)}%"></i></div>`;
+function vRun(m){const total=G.ids.length,title=G.kind==='rev'?'🔁 Review':G.t==='scope'?'👤 My cabin scope quiz':G.t==='scopesay'?'🗣️ Board questions about me':String(G.t).startsWith('req')?'📋 '+(G.t==='req'?'43 items quiz':'Item '+G.t.split(':')[1]+' quiz'):'🎯 '+(G.t==='all'?'Weak-areas drill':HK[G.t].name);
+ const hdr=`<div class="mhead"><button class="x" data-go="${G.kind==='rev'?'home':String(G.t).startsWith('scope')?'scope':String(G.t).startsWith('req')?'req':'drill'}">✕</button><div><b>${esc(title)}</b><div class="stg">${Math.min(G.i+1,total)} of ${total}${G.again.size?' · '+G.again.size+' to repeat':''}</div></div><div class="err">✅ ${G.ok}</div></div><div class="pbar"><i style="width:${Math.round(G.i/Math.max(1,total)*100)}%"></i></div>`;
  if(!total){m.innerHTML=hdr+`<p class="hint">No questions found.</p>`;return}
- if(G.i>=total){if(!G.saved){addXP(G.ok*4);tick(G.kind==='rev'?'r':'w');G.saved=1}const fr=G.first.size||1,pc=Math.round(G.ok/fr*100),more=G.kind==='rev'?dueIds().length:0;
+ if(G.i>=total){if(!G.saved){addXP(G.ok*4);tick(G.kind==='rev'?'r':String(G.t).startsWith('scope')?'s':String(G.t).startsWith('req')?'m':'w');G.saved=1}const fr=G.first.size||1,pc=Math.round(G.ok/fr*100),more=G.kind==='rev'?dueIds().length:0;
   m.innerHTML=hdr+`<div class="result"><div class="big">${pc}%</div><h2>${pc>=75?'Above the pass mark ✅':'Keep going, it sticks with repeats'}</h2><p>${G.ok} of ${G.first.size} right first time. +${G.ok*4} XP</p></div>
   ${G.missed.length?`<h3>Remember these</h3>${G.missed.map(id=>{const q=QBY[id];return `<div class="rcard" style="border-left-color:#b91c1c"><p class="rf">${esc(plain(q.q))}</p><p><b>${esc(q.a)}</b></p><p class="rf">${esc(plain(q.why))}</p></div>`}).join('')}<p class="hint">These come back tomorrow in Review.</p>`:'<p class="hint">No mistakes. These come back in a few days to keep them fresh.</p>'}
   <div class="ctl">${more?`<button class="btn" data-go="review">🔁 ${more} more due</button>`:''}<button class="btn ${more?'ghost':''}" data-drill="${G.kind==='rev'?'all':G.t}">🎯 New drill</button><button class="btn ghost" data-go="home">Home</button></div>`;return}
@@ -442,6 +505,7 @@ function checkPt1(v){
   if('last' in x&&typeof x.last!=='string')return false}
  if(v.sr)for(const id in v.sr){const x=v.sr[id];if(!Array.isArray(x)||x.length>4||!x.every(isNum))return false}
  if(v.td)for(const k in v.td)if(!isNum(v.td[k]))return false;
+ for(const k of ['rq','sl'])if(k in v){if(!isObj(v[k]))return false;for(const x in v[k])if(!isNum(v[k][x]))return false}
  return true}
 function checkBackup(b){
  if(!isObj(b))return 'This file is not a backup from this app, so nothing was changed.';
@@ -465,7 +529,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
 
 // ---------- events
 const okOf=(q,k)=>q.opts[k]===q.a;
-document.addEventListener('click',e=>{const t=e.target.closest('button,#flip,li[data-rv],li[data-hr]');if(!t)return;const d=t.dataset;
+document.addEventListener('click',e=>{const t=e.target.closest('button,#flip,li[data-rv],li[data-hr],li[data-sr]');if(!t)return;const d=t.dataset;
  if(d.drill){startDrill(d.drill);return}
  if(d.say){S.say=!S.say;save();render();return}
  if(view==='run'&&G){
@@ -498,6 +562,14 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,#flip,li[
   if(d.sc){G.i=(G.i+(+d.sc)+n)%n;G.flip=false;render();return}
   if(d.ra!==undefined&&G.qs&&G.ans===null){G.ans=+d.ra;const q=G.qs[G.qi],ok=okOf(q,G.ans);if(ok)G.ok++;else vibrate();rec(qid(q),ok,false);render();return}
   if(t.id==='rNext'){G.qi++;G.ans=null;render();window.scrollTo(0,0);return}}
+ if(d.item){go('item',+d.item);return}
+ if(d.lrn){const n=+d.lrn;if(S.rq[n])delete S.rq[n];else S.rq[n]=1;save();render();return}
+ if(view==='item'&&G&&d.tm){G.tm=!G.tm;render();return}
+ if(view==='scope'&&G){
+  if(d.sm){G.mode=d.sm;render();return}
+  if(d.st){G.hid[d.st]=G.hid[d.st]?null:{};render();return}
+  if(d.sr){const [k,i]=d.sr.split(':');if(G.hid[k])G.hid[k][i]=1;render();return}
+  if(d.sl){if(S.sl[d.sl])delete S.sl[d.sl];else S.sl[d.sl]=1;save();render();return}}
  if(d.go){go(d.go);return}
  if(d.proc){go('proc',d.proc);return}
  if(d.mission){cur=d.mission;view='mission';G=null;render();window.scrollTo(0,0);return}
