@@ -142,7 +142,10 @@ function vHome(m){const d=daysLeft(),pl=plan(),due=dueIds().length,rp=recommend(
   <button class="game" data-go="forms" style="--c:#d97706"><b>🧾 Form Match</b><span>Form numbers and uses.</span></button>
  </div>
  <h2>All procedures</h2><p class="hint">${mastery()}% mastered. Open one, then tap "Test me" to recall the steps.</p>${CATS.map(c=>`<div class="cathead" style="--c:${c[2]}">${c[1]}</div>`+PROCS.filter(p=>p.cat===c[0]).map(p=>card(p)).join('')).join('')}
- <p class="foot">Progress is saved on this device. v21</p>`}
+ <h2>Backup</h2><p class="hint">Your progress is saved in this browser only. Tap Backup to keep a copy as a file. On a new link or a new phone, tap Restore and pick that file.</p>
+ <div class="ctl"><button class="btn ghost" data-bk="save">💾 Backup</button><button class="btn ghost" data-bk="load">📂 Restore</button></div>
+ <input type="file" id="bkFile" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0"><p class="hint" id="bkMsg" aria-live="polite"></p>
+ <p class="foot">Progress is saved on this device. v22</p>`}
 function card(p){const c=CAT[p.cat];return `<button class="pcard" data-proc="${p.id}" style="--c:${c.col}"><span class="pt">${esc(p.t)}</span><span class="pr">${esc(p.ref)}</span><span class="st">${starStr(stars(p.id))}</span></button>`}
 function vLib(m){m.innerHTML=`<h2>Procedure library</h2>`+CATS.map(c=>`<div class="cathead" style="--c:${c[2]}">${c[1]}</div>`+PROCS.filter(p=>p.cat===c[0]).map(p=>card(p)).join('')).join('')}
 
@@ -404,6 +407,61 @@ function vPast(m){
  const x=PASTQ[G.q[G.i]];
  m.innerHTML=`<h2>🎯 Board Questions</h2>${tabs}${chips}<div class="qn">${G.i+1} / ${G.q.length} · ${esc(x[0])}</div><div class="q">${esc(x[1])}</div>
  ${G.show?`<div class="why g">${ans(x)}</div><div class="ctl"><button class="btn ghost" data-pk="0">🔁 Again</button><button class="btn" data-pk="1">✅ I knew it</button></div>`:`<p class="rf">Say your answer out loud like at the board, then tap.</p><div class="ctl"><button class="btn" data-ps="1">Show answer</button></div>`}`}
+
+// ---------- backup and restore (v22): save progress to a file, load it back on a new web address
+const BK_APP='board-trainer',BK_KEYS=['pt1'],BK_BAD='This backup file is damaged, so nothing was changed.';
+function bkMsg(t){const e=$('#bkMsg');if(e)e.textContent=t}
+const localDay=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+async function doBackup(){
+ if(!LS){bkMsg('This browser does not allow saving, so there is nothing to back up.');return}
+ save();
+ const data={};BK_KEYS.forEach(k=>{const v=LS.getItem(k);if(v!==null)data[k]=v});
+ if(!Object.keys(data).length){bkMsg('No progress is saved yet, so there is nothing to back up.');return}
+ const name='board-trainer-backup-'+localDay()+'.json';
+ const text=JSON.stringify({app:BK_APP,ver:1,made:new Date().toISOString(),data});
+ let file=null;try{file=new File([text],name,{type:'application/json'})}catch(e){}
+ if(file&&navigator.canShare&&navigator.share){let ok=false;try{ok=navigator.canShare({files:[file]})}catch(e){}
+  if(ok){try{await navigator.share({files:[file]});bkMsg('Backup ready. If you picked Save to Files, the file is in the Files app.');return}
+   catch(e){if(e&&e.name==='AbortError'){bkMsg('Backup cancelled. No file was saved.');return}}}}
+ const url=URL.createObjectURL(new Blob([text],{type:'application/json'}));
+ const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),60000);
+ bkMsg('Backup saved as '+name+'. On iPhone, look in the Files app, in Downloads.')}
+function startRestore(){if(!LS){bkMsg('This browser does not allow saving, so a backup cannot be loaded here.');return}const i=$('#bkFile');if(!i)return;i.value='';i.click()}
+const isObj=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+const isNum=v=>v===null||(typeof v==='number'&&isFinite(v));
+function checkPt1(v){
+ if(!isObj(v))return false;
+ for(const k of ['xp','streak','best'])if(k in v&&!isNum(v[k]))return false;
+ if('day' in v&&!(v.day===''||(typeof v.day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v.day))))return false;
+ if('say' in v&&typeof v.say!=='boolean')return false;
+ for(const k of ['p','bm','bs','sr','td'])if(k in v&&!isObj(v[k]))return false;
+ if(v.p)for(const id in v.p){const x=v.p[id];if(!isObj(x))return false;
+  if('stars' in x&&!(Number.isInteger(x.stars)&&x.stars>=0&&x.stars<=3))return false;
+  if('plays' in x&&!isNum(x.plays))return false;
+  if('last' in x&&typeof x.last!=='string')return false}
+ if(v.sr)for(const id in v.sr){const x=v.sr[id];if(!Array.isArray(x)||x.length>4||!x.every(isNum))return false}
+ if(v.td)for(const k in v.td)if(!isNum(v.td[k]))return false;
+ return true}
+function checkBackup(b){
+ if(!isObj(b))return 'This file is not a backup from this app, so nothing was changed.';
+ if(b.app!==BK_APP)return b.app==='budget-calculator'?'This is a budget calculator backup. Open it in the budget calculator.':'This file is not a backup from this app, so nothing was changed.';
+ const d=b.data;if(!isObj(d))return BK_BAD;
+ const ks=Object.keys(d);if(!ks.length||ks.some(k=>!BK_KEYS.includes(k)))return BK_BAD;
+ for(const k of ks){if(typeof d[k]!=='string')return BK_BAD;let v;try{v=JSON.parse(d[k])}catch(e){return BK_BAD}if(!checkPt1(v))return BK_BAD}
+ return ''}
+function readBackup(f){
+ if(f.size>5e6){bkMsg('That file is too big to be a backup from this app, so nothing was changed.');return}
+ const r=new FileReader();r.onerror=()=>bkMsg('Could not read that file. Please try again.');
+ r.onload=()=>{let b;try{b=JSON.parse(String(r.result).replace(/^\uFEFF/,''))}catch(e){bkMsg('This file is not a backup from this app, so nothing was changed.');return}
+  const err=checkBackup(b);if(err){bkMsg(err);return}
+  let when='';try{const t=new Date(b.made);if(!isNaN(t))when=' from '+t.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}catch(e){}
+  if(!confirm('Load the backup'+when+'?\n\nIt replaces the progress saved on this phone.'))return;
+  try{Object.keys(b.data).forEach(k=>LS.setItem(k,b.data[k]))}catch(e){bkMsg('Could not save the backup on this phone. Nothing was changed.');return}
+  location.reload()};
+ r.readAsText(f)}
+document.addEventListener('change',e=>{const t=e.target;if(t&&t.id==='bkFile'){const f=t.files&&t.files[0];if(f)readBackup(f)}});
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;if(t.dataset.bk==='save')doBackup();else if(t.dataset.bk==='load')startRestore()});
 
 // ---------- events
 const okOf=(q,k)=>q.opts[k]===q.a;

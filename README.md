@@ -41,6 +41,9 @@ Live site: https://bryanvalledor.github.io/Board-Trainer/
 Old fields are kept as they are: `p` (stars per procedure), `xp`, `streak`, `day`, `best`, `bm` and `bs` (Question Bank missed and seen).
 v20 adds: `sr` (question id to `[box, due day, times wrong, times seen]`), `say` (true or false), `td` (today plan ticks), `mig20` (the old Question Bank Missed list was copied into Review once).
 
+## Backup and Restore (v22)
+On Home, **Backup** saves the `pt1` progress as a file (`board-trainer-backup-YYYY-MM-DD.json`). On iPhone it opens the share sheet (pick Save to Files), or downloads to Files > Downloads. **Restore** picks that file, checks it is a Board Trainer backup with only the `pt1` key and the right shape, asks before replacing, then reloads. Use it to move progress to a new web address or a new phone.
+
 ## How to release a change
 1. Edit `src/data.js` (or `src/app.js`).
 2. Run `python3 src/build.py`.
